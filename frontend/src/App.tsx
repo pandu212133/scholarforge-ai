@@ -321,7 +321,9 @@ export function App() {
           {!isOnline && (
             <span className="px-2 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">Offline</span>
           )}
-          <span
+          <button
+            type="button"
+            onClick={() => setTab('settings')}
             className={`px-2.5 py-1 rounded-full font-semibold ${
               creds.nvidiaKey || settings.authMode === 'owner_gateway'
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
@@ -329,7 +331,7 @@ export function App() {
             }`}
           >
             {settings.localOnlyMode ? 'Local-Only' : creds.nvidiaKey ? 'NVIDIA Ready' : 'Setup Vault'}
-          </span>
+          </button>
           <select
             aria-label="Theme"
             value={settings.theme}
@@ -927,13 +929,13 @@ export function App() {
         )}
       </main>
 
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur pb-[env(safe-area-inset-bottom,0px)]">
-        {navItems.slice(0, 5).map((n) => (
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex overflow-x-auto border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur pb-[env(safe-area-inset-bottom,0px)]">
+        {navItems.map((n) => (
           <button
             key={n.id}
             type="button"
             onClick={() => setTab(n.id)}
-            className={`py-2 flex flex-col items-center gap-0.5 text-[10px] font-semibold ${
+            className={`min-w-[68px] flex-1 py-2 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold shrink-0 ${
               tab === n.id ? 'text-sky-600' : 'text-slate-500'
             }`}
           >

@@ -54,7 +54,7 @@ export const db = new ScholarForgeDB();
 
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'singleton',
-  gatewayUrl: '',
+  gatewayUrl: 'https://scholarforge-gateway.pandu-harry.workers.dev',
   authMode: 'byok',
   fastModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
   reasoningModel: 'nvidia/nemotron-3-ultra-550b-a55b',

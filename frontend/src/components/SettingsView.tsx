@@ -24,13 +24,18 @@ export const SettingsView: React.FC<Props> = ({
   const [searchKeyInput, setSearchKeyInput] = useState(activeCreds.searchKey);
   const [gwTokenInput, setGwTokenInput] = useState(activeCreds.gatewayToken);
   const [passphrase, setPassphrase] = useState('');
+  const [showSecrets, setShowSecrets] = useState(false);
   const [status, setStatus] = useState('');
   const [models, setModels] = useState<string[]>([]);
   const [vaultExists, setVaultExists] = useState(hasSavedVault());
 
   const handleSaveVault = async () => {
     try {
-      const next = { nvidiaKey: nvidiaInput.trim(), searchKey: searchKeyInput.trim(), gatewayToken: gwTokenInput.trim() };
+      const nv = nvidiaInput.trim();
+      if (settings.authMode === 'byok' && !nv) {
+        throw new Error('Enter your NVIDIA API key (nvapi-...) first.');
+      }
+      const next = { nvidiaKey: nv, searchKey: searchKeyInput.trim(), gatewayToken: gwTokenInput.trim() };
       await saveVaultCredentials(next, passphrase);
       onSetCreds(next);
       setVaultExists(true);
@@ -88,24 +93,33 @@ export const SettingsView: React.FC<Props> = ({
         <div className="grid gap-3 md:grid-cols-2">
           <label className="text-xs font-semibold block">
             NVIDIA API Key (nvapi-...)
-            <input
-              type="password"
-              value={nvidiaInput}
-              onChange={(e) => {
-                setNvidiaInput(e.target.value);
-                onSetCreds({ ...activeCreds, nvidiaKey: e.target.value.trim() });
-              }}
-              placeholder="nvapi-..."
-              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
-            />
+            <div className="relative mt-1">
+              <input
+                type={showSecrets ? 'text' : 'password'}
+                value={nvidiaInput}
+                onChange={(e) => {
+                  setNvidiaInput(e.target.value);
+                  onSetCreds({ ...activeCreds, nvidiaKey: e.target.value.trim() });
+                }}
+                placeholder="nvapi-..."
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-3 pr-14 py-2 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSecrets((s) => !s)}
+                className="absolute right-1.5 top-1.5 px-2 py-1 text-[11px] font-semibold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+              >
+                {showSecrets ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </label>
           <label className="text-xs font-semibold block">
             Vault Passphrase (min 8 chars)
             <input
-              type="password"
+              type={showSecrets ? 'text' : 'password'}
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
-              placeholder="Enter passphrase"
+              placeholder="Enter passphrase (8+ chars)"
               className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
             />
           </label>
