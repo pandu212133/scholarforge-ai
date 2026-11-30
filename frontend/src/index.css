@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --reader-font-size: 16px;
+}
+
+body {
+  font-size: var(--reader-font-size);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.prose-sf {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.prose-sf h1,
+.prose-sf h2,
+.prose-sf h3 {
+  font-weight: 700;
+  margin-top: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.prose-sf ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  margin: 0.35rem 0;
+}

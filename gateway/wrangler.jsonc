@@ -1,0 +1,8 @@
+{
+  "name": "scholarforge-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-29",
+  "vars": {
+    "ALLOWED_ORIGINS": ""
+  }
+}
