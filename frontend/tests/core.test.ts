@@ -12,6 +12,7 @@ import {
   buildResearchMarkdown,
   generateDocxReportBytes,
   generatePdfReportBytes,
+  generateTopperNotesPdfBytes,
 } from '../src/engines/exportEngine';
 import type { ClaimRecord, Flashcard, ScholarDocument } from '../src/types/domain';
 
@@ -93,12 +94,40 @@ describe('ScholarForge AI Core Engines', () => {
     const headlineDoc: ScholarDocument = {
       ...sampleDoc,
       pages: [
-        { pageNumber: 1, status: 'extracted', text: '1. RBI Monetary Policy Repo Rate Decision\nRBI kept repo rate unchanged.\n2. Supreme Court Delimitation Bench Hearing\nCourt examined Article 82.', charCount: 120, usedOcr: false, hasTables: false, hasImages: false },
+        {
+          pageNumber: 1,
+          status: 'extracted',
+          text: [
+            'NEWSFORGE DAILY · UPSC & APPSC CURRENT AFFAIRS',
+            'PART A · UPSC GENERAL STUDIES (SUBJECT-WISE)',
+            'GS2 · Polity, Constitution & Judiciary (4 topics)',
+            '1. [9/10] RBI Monetary Policy Repo Rate Decision',
+            'Sources (3): RBI Press Releases, The Hindu',
+            'Primary Link: https://rbi.org.in/1',
+            '2. Supreme Court Delimitation Bench Hearing',
+            'NewsForge Daily · Page 1 of 21',
+          ].join('\n'),
+          charCount: 250,
+          usedOcr: false,
+          hasTables: false,
+          hasImages: false,
+        },
       ],
     };
     const hl = extractPdfHeadlines(headlineDoc);
     expect(hl.length).toBe(2);
-    expect(hl[0].title).toContain('RBI Monetary Policy');
+    expect(hl[0].title).toBe('RBI Monetary Policy Repo Rate Decision');
+    expect(hl[1].title).toBe('Supreme Court Delimitation Bench Hearing');
+
+    const topperPdf = generateTopperNotesPdfBytes({
+      title: 'RBI Monetary Policy',
+      subjectTag: 'GS3 · Economy',
+      keywordsUsed: ['MPC', 'Repo Rate'],
+      pdfPages: [1],
+      notesMarkdown: '# RBI Monetary Policy\n## 1. Syllabus\nGS3 Economy\n## 2. Facts\n- Fact 1 with ₹100 crore\n- Fact 1 with ₹100 crore',
+      sources: [{ title: 'RBI Press Release', url: 'https://rbi.org.in/press', publisher: 'RBI' }],
+    });
+    expect(String.fromCharCode(...topperPdf.slice(0, 4))).toBe('%PDF');
   });
 
   it('schedules FSRS flashcards and summarizes mistake weaknesses', () => {

@@ -73,6 +73,152 @@ export function buildBibliographyExport(dossiers: TopicResearchDossier[]): strin
   return refs.join('\n');
 }
 
+function cleanPdfLine(str: string): string {
+  return String(str || '')
+    .replace(/₹/g, 'Rs. ')
+    .replace(/[→➔➜]/g, '->')
+    .replace(/[✦★☆●▪▫◆◇]/g, '*')
+    .replace(/[🔥⚡🎯🔍📰🔇⚠]/g, '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2013/g, '-')
+    .replace(/\u2014/g, ' -- ')
+    .replace(/\u2026/g, '...')
+    .replace(/\*\*/g, '')
+    .replace(/`/g, '')
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F\uFFFD]/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+export function generateTopperNotesPdfBytes(params: {
+  title: string;
+  subjectTag?: string;
+  keywordsUsed: string[];
+  pdfPages?: number[];
+  notesMarkdown: string;
+  sources: Array<{ title: string; url: string; publisher?: string; authority?: string }>;
+}): Uint8Array {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const pageW = 210;
+  const pageH = 297;
+  const margin = 15;
+  const usable = pageW - margin * 2;
+  let y = margin;
+
+  const NAVY: [number, number, number] = [15, 76, 129];
+  const DARK: [number, number, number] = [15, 23, 42];
+  const SLATE: [number, number, number] = [71, 85, 105];
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageH - 16) {
+      pdf.addPage();
+      y = margin;
+    }
+  };
+
+  const writeWrapped = (text: string, opts: { size?: number; bold?: boolean; color?: [number, number, number]; indent?: number; spaceAfter?: number } = {}) => {
+    const clean = cleanPdfLine(text);
+    if (!clean) return;
+    const size = opts.size ?? 9.5;
+    const indent = opts.indent ?? 0;
+    const col = opts.color ?? DARK;
+    pdf.setFont('helvetica', opts.bold ? 'bold' : 'normal');
+    pdf.setFontSize(size);
+    pdf.setTextColor(col[0], col[1], col[2]);
+    const wrapped = pdf.splitTextToSize(clean, usable - indent);
+    const lineH = size * 0.43;
+    for (const wl of wrapped) {
+      ensureSpace(lineH + 1);
+      pdf.text(wl, margin + indent, y);
+      y += lineH;
+    }
+    y += opts.spaceAfter ?? 1.4;
+  };
+
+  const drawBanner = (heading: string) => {
+    ensureSpace(22);
+    y += 1.5;
+    pdf.setFillColor(235, 243, 251);
+    pdf.rect(margin, y - 4.6, usable, 8, 'F');
+    pdf.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
+    pdf.rect(margin, y - 4.6, 1.8, 8, 'F');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10.2);
+    pdf.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    pdf.text(cleanPdfLine(heading), margin + 4, y + 0.5);
+    y += 6.5;
+  };
+
+  // Header accent + metadata block
+  pdf.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
+  pdf.rect(margin, y - 3, usable, 1.2, 'F');
+  y += 2.5;
+  writeWrapped('SCHOLARFORGE AI · IAS TOPPER RESEARCH NOTES', { size: 8.8, bold: true, color: NAVY, spaceAfter: 1 });
+  writeWrapped(params.title, { size: 13.5, bold: true, color: DARK, spaceAfter: 1.5 });
+  writeWrapped(
+    `Subject: ${params.subjectTag || 'General Studies'} | Keywords: ${params.keywordsUsed.join(', ')}${params.pdfPages?.length ? ` | PDF Pages: ${params.pdfPages.join(', ')}` : ''}`,
+    { size: 8.5, color: SLATE, spaceAfter: 3 },
+  );
+
+  // Render Markdown sections cleanly with consecutive line deduplication
+  const seenRecent = new Set<string>();
+  for (const rawLine of String(params.notesMarkdown || '').split('\n')) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || /^---+$/.test(trimmed) || /^\|[-:\s|]+\|$/.test(trimmed)) {
+      if (!trimmed) y += 1.2;
+      continue;
+    }
+    if (/^#\s+/.test(trimmed)) continue; // Already rendered in title banner
+    if (/^#{2,3}\s+/.test(trimmed)) {
+      drawBanner(trimmed.replace(/^#+\s*/, ''));
+      continue;
+    }
+    const isBullet = /^[-*•]\s+/.test(trimmed);
+    const bodyText = isBullet ? `* ${trimmed.replace(/^[-*•]\s+/, '')}` : trimmed;
+    const dedupKey = cleanPdfLine(bodyText).toLowerCase();
+    if (dedupKey.length > 24 && seenRecent.has(dedupKey)) continue;
+    seenRecent.add(dedupKey);
+    writeWrapped(bodyText, {
+      size: 9.3,
+      indent: isBullet ? 3 : 0,
+      spaceAfter: isBullet ? 1.1 : 1.5,
+    });
+  }
+
+  if (params.sources.length) {
+    drawBanner(`Verified Internet Sources (${params.sources.length})`);
+    for (const s of params.sources) {
+      ensureSpace(6);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.8);
+      pdf.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      const label = cleanPdfLine(`* ${s.title} (${s.publisher || s.authority || 'source'}) ->`);
+      const wrapped = pdf.splitTextToSize(label, usable - 2);
+      wrapped.forEach((wl: string, idx: number) => {
+        ensureSpace(4.2);
+        if (idx === 0 && s.url) pdf.textWithLink(wl, margin + 2, y, { url: s.url });
+        else pdf.text(wl, margin + 2, y);
+        y += 3.9;
+      });
+      y += 0.8;
+    }
+  }
+
+  const total = pdf.getNumberOfPages();
+  for (let p = 1; p <= total; p++) {
+    pdf.setPage(p);
+    pdf.setDrawColor(226, 232, 240);
+    pdf.setLineWidth(0.25);
+    pdf.line(margin, pageH - 12, pageW - margin, pageH - 12);
+    pdf.setFontSize(8);
+    pdf.setTextColor(120, 120, 120);
+    pdf.text(`ScholarForge AI · Page ${p} of ${total}`, pageW / 2, pageH - 7.5, { align: 'center' });
+  }
+
+  return new Uint8Array(pdf.output('arraybuffer'));
+}
+
 export function generatePdfReportBytes(bundle: ResearchReportBundle): Uint8Array {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const mdLines = buildResearchMarkdown(bundle).split('\n');
@@ -82,7 +228,7 @@ export function generatePdfReportBytes(bundle: ResearchReportBundle): Uint8Array
   const usable = 180;
 
   for (const line of mdLines) {
-    const clean = line.replace(/₹/g, 'Rs. ').replace(/^#+\s*/, '').replace(/\*\*/g, '').trim();
+    const clean = cleanPdfLine(line.replace(/^#+\s*/, ''));
     if (!clean) {
       y += 2;
       continue;

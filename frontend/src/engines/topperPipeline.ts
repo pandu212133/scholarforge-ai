@@ -35,8 +35,12 @@ export interface TopperNotesResult {
   generatedAt: string;
 }
 
+const PDF_CHROME_RE =
+  /^(?:newsforge daily|scholarforge|page\s+\d+|part\s+[ab]\s*[·:-]|gs[1-4]\s*[·:-].*\(\d+\s*topics?\)|appsc\s*[·:-].*\(\d+\s*topics?\)|high[- ]priority trigger|medium[- ]high trigger|headline watch|categorized .* briefing|ai executive briefing|(?:sources|syllabus|trigger basis|prelims alert|interlinks|primary link|open primary source|why in news|core concept|prelims(?: key)? facts|constitutional\s*\/\s*static linkage|static\s*\/\s*constitutional linkage|mains (?:analysis|significance)|topic interlinkages|practice question)\b[:\s-]*)/i;
+
 /**
- * Extracts distinct headlines / topic lines across all pages of an uploaded PDF.
+ * Extracts distinct substantive topic headlines across all pages of an uploaded PDF,
+ * filtering out PDF headers, footers, section banners, metadata lines, and raw URLs.
  */
 export function extractPdfHeadlines(doc: ScholarDocument): ExtractedHeadline[] {
   const out: ExtractedHeadline[] = [];
@@ -46,19 +50,26 @@ export function extractPdfHeadlines(doc: ScholarDocument): ExtractedHeadline[] {
     const lines = page.text.split('\n').map((l) => l.trim()).filter(Boolean);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (line.length < 18 || line.length > 160) continue;
+      if (line.length < 22 || line.length > 155) continue;
       if (/^(page\s+\d+|\d+\s+of\s+\d+|https?:\/\/|www\.)/i.test(line)) continue;
-      if (/^•/.test(line) && line.length > 130) continue;
+      if (/^[•\-\*]\s/.test(line)) continue;
+      if (PDF_CHROME_RE.test(line)) continue;
+      // Skip ALL-CAPS section headers or pure table separator lines
+      if (line === line.toUpperCase() && /[A-Z]/.test(line)) continue;
 
       const looksLikeHeading =
-        /^\d+[\.\)]\s+[A-Z]/.test(line) ||
-        /^(?:chapter|unit|part|topic|gs[1-4]|appsc)\b/i.test(line) ||
-        (!/[.,;]$/.test(line) && /^[A-Z0-9"‘']/.test(line) && line.split(/\s+/).length >= 3 && line.split(/\s+/).length <= 22);
+        /^\d+[\.\)]\s+(?:\[\d+\/10\]\s*)?[A-Z"‘']/.test(line) ||
+        (!/[.;]$/.test(line) && /^[A-Z"‘']/.test(line) && line.split(/\s+/).length >= 4 && line.split(/\s+/).length <= 20);
 
       if (!looksLikeHeading) continue;
-      const cleanTitle = line.replace(/^\d+[\.\)]\s*/, '').trim();
+      const cleanTitle = line
+        .replace(/^\d+[\.\)]\s*/, '')
+        .replace(/^\[\d+\/10(?:\s*·[^\]]+)?\]\s*/, '')
+        .trim();
+      if (cleanTitle.length < 18 || PDF_CHROME_RE.test(cleanTitle)) continue;
+
       const key = cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      if (key.length < 12 || seen.has(key)) continue;
+      if (key.length < 14 || seen.has(key)) continue;
       seen.add(key);
 
       const context = lines.slice(i + 1, i + 4).join(' ').slice(0, 320);
@@ -68,7 +79,7 @@ export function extractPdfHeadlines(doc: ScholarDocument): ExtractedHeadline[] {
         pageNumber: page.pageNumber,
         context,
       });
-      if (out.length >= 90) return out;
+      if (out.length >= 75) return out;
     }
   }
 
@@ -276,19 +287,19 @@ export async function aiBuildTopperNotesForKeyword(
       {
         role: 'system',
         content:
-          `You are an All-India Ranker (IAS Topper) preparing comprehensive, exam-ready, gathered notes combining the uploaded PDF's cluster summary with live retrieved internet research.\n` +
-          `STRICT CITATION RULE: Only cite URLs actually present in retrievedSources; never fabricate URLs or data.\n` +
-          `Write in crisp, structured Markdown using EXACTLY this IAS Topper Note Format:\n` +
-          `# ${cluster.clusterTitle} — Focus: ${selectedKeywords.join(', ')}\n` +
-          `## 1. UPSC / APPSC Syllabus Micro-Mapping\n` +
-          `## 2. Core Concept & Context (Why in News)\n` +
-          `## 3. Constitutional, Statutory & Institutional Linkage\n(Articles, Acts, Ministries, Committees, SC Judgments)\n` +
-          `## 4. Official Data, Indices & Facts (Prelims High-Yield)\n` +
-          `## 5. Multi-Dimensional Analysis (GS1/GS2/GS3/GS4 Angles)\n` +
-          `## 6. Challenges, Criticisms & Balanced Way Forward\n` +
-          `## 7. Prelims Elimination Traps (2 Statement Traps)\n` +
-          `## 8. Ready-to-Plug Mains Answer Framework\n(3-line Intro + 3 Body Subheadings + Conclusion + One 150-word Practice Question)\n` +
-          `## 9. Verified Sources & PDF Pages\n(PDF Pages: ${pageRefs} + Retrieved Internet URLs)`,
+          `You are an All-India Ranker (IAS Topper) writing crisp, zero-repetition, exam-ready notes combining the uploaded PDF cluster summary with live retrieved internet research.\n` +
+          `STRICT RULES:\n` +
+          `1) NON-REPETITION: Never repeat the same sentence, fact, or argument across different sections. Every bullet must add distinct value.\n` +
+          `2) CITATIONS: Only cite URLs actually present in retrievedSources; never fabricate URLs or stats.\n` +
+          `Write in clean Markdown using EXACTLY these 6 concise sections:\n` +
+          `# ${cluster.clusterTitle}\n` +
+          `## 1. Syllabus & Exam Relevance\n(GS Paper, micro-topic, Prelims vs Mains focus in 2 lines)\n` +
+          `## 2. Core Concept & Context\n(Crisp 3–4 line first-principles definition + why in news)\n` +
+          `## 3. Constitutional, Statutory & Institutional Anchor\n(Exact Articles, Acts, Ministries, Committees, SC Judgments; omit if purely non-legal)\n` +
+          `## 4. Prelims High-Yield Facts & Elimination Traps\n(5–6 concrete factual bullets + 2 statement-trap checks)\n` +
+          `## 5. Mains Analysis & Way Forward\n(3 significance/pros bullets, 3 challenges bullets, 2 concrete reform bullets)\n` +
+          `## 6. Mains Answer Plug (150 Words)\n(2-line Intro · 3 Body Subheadings · 1-line Conclusion · 1 Practice Question)\n` +
+          `PDF Pages: ${pageRefs}`,
       },
       {
         role: 'user',

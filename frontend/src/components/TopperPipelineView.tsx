@@ -11,8 +11,7 @@ import {
   type TopperNotesResult,
 } from '../engines/topperPipeline';
 import { renderSafeMarkdownHtml } from '../security/vault';
-import { triggerFileDownload } from '../engines/exportEngine';
-import { jsPDF } from 'jspdf';
+import { generateTopperNotesPdfBytes, triggerFileDownload } from '../engines/exportEngine';
 import type { AppSettings, ScholarDocument } from '../types/domain';
 
 interface Props {
@@ -160,27 +159,14 @@ export const TopperPipelineView: React.FC<Props> = ({
 
   const exportTopperPdf = () => {
     if (!notes) return;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-    let y = 16;
-    for (const line of notes.notesMarkdown.split('\n')) {
-      const clean = line.replace(/₹/g, 'Rs. ').replace(/^#+\s*/, '').replace(/\*\*/g, '').trim();
-      if (!clean) {
-        y += 2;
-        continue;
-      }
-      const isHead = /^#{1,3}\s/.test(line);
-      pdf.setFont('helvetica', isHead ? 'bold' : 'normal');
-      pdf.setFontSize(isHead ? 11 : 9.4);
-      for (const wl of pdf.splitTextToSize(clean, 180)) {
-        if (y > 280) {
-          pdf.addPage();
-          y = 16;
-        }
-        pdf.text(wl, 15, y);
-        y += isHead ? 5 : 4.2;
-      }
-    }
-    const bytes = new Uint8Array(pdf.output('arraybuffer'));
+    const bytes = generateTopperNotesPdfBytes({
+      title: activeCluster?.clusterTitle || `IAS Topper Notes (${notes.keywordsUsed.join(', ')})`,
+      subjectTag: activeCluster?.subjectTag,
+      keywordsUsed: notes.keywordsUsed,
+      pdfPages: activeCluster ? [...new Set(activeCluster.headlines.map((h) => h.pageNumber))] : [],
+      notesMarkdown: notes.notesMarkdown,
+      sources: notes.sources,
+    });
     triggerFileDownload(bytes, `IAS-Topper-Notes-${notes.keywordsUsed.join('-')}.pdf`, 'application/pdf');
   };
 
