@@ -42,6 +42,27 @@ export default {
     }
 
     try {
+      if (req.method === 'GET' && url.pathname === '/') {
+        const accept = req.headers.get('Accept') || '';
+        if (accept.includes('text/html')) {
+          return new Response(
+            `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScholarForge AI Gateway</title><body style="font-family:-apple-system,system-ui,sans-serif;max-width:620px;margin:48px auto;padding:0 20px;background:#0b1120;color:#f8fafc;line-height:1.6"><h1 style="margin:0 0 8px">ScholarForge AI Gateway</h1><p style="color:#94a3b8;margin:0 0 20px">Cloudflare Worker gateway is <strong>online</strong> (<code>v1.0.0</code>). Use this URL in ScholarForge Settings as your Gateway Base URL.</p><p><a href="https://pandu212133.github.io/scholarforge-ai/" style="display:inline-block;background:#0284c7;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">Open ScholarForge AI App →</a></p><p style="margin-top:20px;font-size:13px;color:#94a3b8">Health endpoint: <a href="/health" style="color:#38bdf8">/health</a> · Providers: <a href="/api/providers" style="color:#38bdf8">/api/providers</a></p></body></html>`,
+            { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
+          );
+        }
+        return jsonResponse(
+          {
+            ok: true,
+            service: 'scholarforge-gateway',
+            appUrl: 'https://pandu212133.github.io/scholarforge-ai/',
+            endpoints: ['/health', '/api/providers', '/api/models', '/api/test', '/api/chat', '/api/embeddings', '/api/search', '/api/fetch', '/api/research'],
+          },
+          200,
+          origin,
+          env,
+        );
+      }
+
       if (req.method === 'GET' && url.pathname === '/health') {
         return jsonResponse(
           {
