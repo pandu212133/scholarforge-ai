@@ -4,6 +4,7 @@ import { parseResilientJson } from '../src/utils/jsonRepair';
 import { detectLanguage, reconstructReadingOrder } from '../src/engines/pdfEngine';
 import { searchDocumentsBm25 } from '../src/engines/ragEngine';
 import { buildBaselineTopicTree, inferUpscApTags } from '../src/engines/topicEngine';
+import { extractPdfHeadlines } from '../src/engines/topperPipeline';
 import { scheduleFsrsCard, summarizeWeaknesses } from '../src/engines/learningEngine';
 import {
   buildAnkiFlashcardsCsv,
@@ -88,6 +89,16 @@ describe('ScholarForge AI Core Engines', () => {
     expect(tree.length).toBe(2);
     expect(inferUpscApTags('Supreme Court Article 21')).toContain('GS2 · Polity');
     expect(inferUpscApTags('Polavaram Amaravati APPSC')).toContain('APPSC');
+
+    const headlineDoc: ScholarDocument = {
+      ...sampleDoc,
+      pages: [
+        { pageNumber: 1, status: 'extracted', text: '1. RBI Monetary Policy Repo Rate Decision\nRBI kept repo rate unchanged.\n2. Supreme Court Delimitation Bench Hearing\nCourt examined Article 82.', charCount: 120, usedOcr: false, hasTables: false, hasImages: false },
+      ],
+    };
+    const hl = extractPdfHeadlines(headlineDoc);
+    expect(hl.length).toBe(2);
+    expect(hl[0].title).toContain('RBI Monetary Policy');
   });
 
   it('schedules FSRS flashcards and summarizes mistake weaknesses', () => {

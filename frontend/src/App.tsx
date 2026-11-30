@@ -40,6 +40,7 @@ import { renderSafeMarkdownHtml, wrapUntrustedDocumentData } from './security/va
 import { KnowledgeGraphView } from './components/KnowledgeGraphView';
 import { AcademyView } from './components/AcademyView';
 import { SettingsView } from './components/SettingsView';
+import { TopperPipelineView } from './components/TopperPipelineView';
 import type {
   AppSettings,
   ChatMessage,
@@ -58,6 +59,7 @@ import type {
 
 type NavTab =
   | 'home'
+  | 'pipeline'
   | 'library'
   | 'reader'
   | 'research'
@@ -291,6 +293,7 @@ export function App() {
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Home', icon: <Home className="w-4 h-4" /> },
+    { id: 'pipeline', label: '3-Step Topper', icon: <Sparkles className="w-4 h-4" /> },
     { id: 'library', label: 'Library', icon: <FolderOpen className="w-4 h-4" /> },
     { id: 'reader', label: 'Reader', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'research', label: 'Research', icon: <Search className="w-4 h-4" /> },
@@ -379,16 +382,26 @@ export function App() {
                   Active Document: {activeDoc ? `${activeDoc.title} (${activeDoc.totalPages} pages)` : 'None imported yet'}
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-700 text-white text-sm font-semibold cursor-pointer">
-                <Upload className="w-4 h-4" />
-                Import PDF
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={(e) => e.target.files?.[0] && handleImportPdf(e.target.files[0])}
-                />
-              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab('pipeline')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  3-Page Topper Pipeline
+                </button>
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-700 text-white text-sm font-semibold cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  Import PDF
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    className="hidden"
+                    onChange={(e) => e.target.files?.[0] && handleImportPdf(e.target.files[0])}
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -428,6 +441,16 @@ export function App() {
               </div>
             )}
           </div>
+        )}
+
+        {tab === 'pipeline' && (
+          <TopperPipelineView
+            doc={activeDoc}
+            settings={settings}
+            creds={creds}
+            onUploadPdf={handleImportPdf}
+            onEnsureConsent={ensureAiConsent}
+          />
         )}
 
         {tab === 'library' && (
